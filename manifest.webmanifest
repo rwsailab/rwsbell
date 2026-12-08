@@ -1,0 +1,14 @@
+{
+  "name": "RWS School Soundtrack",
+  "short_name": "RWS",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5ed",
+  "theme_color": "#194436",
+  "icons": [
+    {"src": "./assets/rws-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "./assets/rws-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
