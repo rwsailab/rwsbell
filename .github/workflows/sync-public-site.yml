@@ -1,0 +1,65 @@
+name: Sync RWS School Soundtrack
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.site.outputs.publish }}
+    steps:
+      - name: Collect the public demo and credits
+        id: site
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_repo=https://github.com/rektormas/rwsbell.git
+          published_url=https://rwsailab.github.io/rwsbell/source-revision.txt
+          revision=$(git ls-remote --exit-code "$source_repo" refs/heads/main | cut -f1)
+          if [[ "$EVENT_NAME" == schedule ]]; then
+            previous=$(curl --fail --silent --max-time 15 "$published_url" || true)
+            if [[ "$revision" == "$previous" ]]; then
+              echo 'El sitio ya está al día.'
+              exit 0
+            fi
+          fi
+          git clone --quiet --depth=1 --single-branch --branch main "$source_repo" "$RUNNER_TEMP/public-mirror"
+          site="$RUNNER_TEMP/site"
+          mkdir "$site"
+          git -C "$RUNNER_TEMP/public-mirror" archive HEAD index.html manifest.webmanifest \
+            assets/app.js assets/i18n.js assets/styles.css assets/rws-180.png assets/rws-192.png assets/rws-512.png \
+            creditos/index.html creditos/en.html creditos/historial.json | tar -x -C "$site"
+          test -z "$(find "$site" -type l -print -quit)"
+          git -C "$RUNNER_TEMP/public-mirror" rev-parse HEAD > "$site/source-revision.txt"
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - name: Package static public files
+        if: steps.site.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: collect
+    if: needs.collect.outputs.publish == 'true'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish on RWS AI Lab
+        id: pages
+        uses: actions/deploy-pages@v4
