@@ -37,9 +37,13 @@ jobs:
           git clone --quiet --depth=1 --single-branch --branch main "$source_repo" "$RUNNER_TEMP/public-mirror"
           site="$RUNNER_TEMP/site"
           mkdir "$site"
-          git -C "$RUNNER_TEMP/public-mirror" archive HEAD index.html manifest.webmanifest \
-            assets/app.js assets/i18n.js assets/styles.css assets/rws-180.png assets/rws-192.png assets/rws-512.png \
-            creditos/index.html creditos/en.html creditos/historial.json | tar -x -C "$site"
+          files=(index.html manifest.webmanifest assets/app.js assets/i18n.js assets/styles.css
+            assets/rws-180.png assets/rws-192.png assets/rws-512.png
+            creditos/index.html creditos/en.html creditos/historial.json)
+          if git -C "$RUNNER_TEMP/public-mirror" cat-file -e HEAD:demo.html 2>/dev/null; then
+            files+=(demo.html)
+          fi
+          git -C "$RUNNER_TEMP/public-mirror" archive HEAD "${files[@]}" | tar -x -C "$site"
           test -z "$(find "$site" -type l -print -quit)"
           git -C "$RUNNER_TEMP/public-mirror" rev-parse HEAD > "$site/source-revision.txt"
           echo 'publish=true' >> "$GITHUB_OUTPUT"
